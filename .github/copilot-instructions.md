@@ -1,0 +1,12 @@
+# Copilot Instructions
+
+- **Purpose & shape**: Express 5 + TypeScript API that fronts a MongoDB database of garage-sale items. Entrypoint is `src/server.ts`; HTTP root `/` returns text, `/health` returns JSON. CORS and JSON body parsing are enabled globally.
+- **Config loading**: `src/config.ts` loads `.env` via `dotenv` and enforces required vars with `requireEnv` (throws on missing). Expect these keys: `PORT`, `MONGODB_URI`, `DB_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`. Any missing var will crash startup; prefer documenting defaults or using a `.env.example` when adding new config.
+- **DB access**: `src/db/connect.ts` provides `connectToDatabase()` (idempotent, tracks connection state). It uses `mongoose.connect` with `config.mongo.uri` and `dbName`; reuse this helper instead of instantiating new connections.
+- **Data model**: `src/models/Item.ts` defines `Item` schema with `title`, `description`, `price`, `category`, `photos` (array of `{ url, key }`), `isSold` default `false`, and `timestamps`. Keep `price` non-negative and populate photo `key` for later S3 deletion. Extend this model rather than creating ad-hoc collections.
+- **Runtime patterns**: Middlewares already set up (CORS + JSON). Add new routes to `src/server.ts` or refactor into routers if expanding. Keep responses JSON for APIs; current health route shape is `{ success: true, message: "Backend running" }`.
+- **Env validation convention**: Use `requireEnv` from `src/utils/validateEnv.ts` for any new environment variable to maintain fail-fast behavior.
+- **Scripts** (see `package.json`): `npm run dev` (nodemon on `src/server.ts`), `npm run build` (tsc to `dist`), `npm start` (runs built `dist/server.js`). `npm test` currently fails intentionally (`exit 1`); add real tests before using CI.
+- **Release workflow**: Conventional Commits required; release via `npm run release` (standard-version) or `release:{patch|minor|major}`. First release uses `npm run release:first`; push with `git push --follow-tags origin main`.
+- **Dependencies**: Express 5, Mongoose 9, CORS, dotenv. Dev: TypeScript 5, ts-node, nodemon, standard-version. Target runtime is Node executing compiled JS in `dist`.
+- **Common pitfalls**: Missing env vars cause startup throw; ensure MongoDB reachable and `DB_NAME` correct. Reuse `connectToDatabase()` to avoid multiple connections. Keep new code ASCII and match existing lint-free style (no ESLint configured).
